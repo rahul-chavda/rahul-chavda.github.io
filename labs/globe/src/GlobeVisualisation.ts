@@ -56,11 +56,14 @@ export class GlobeVisualisation {
   private animationTime = 0;
   private dotOriginalPositions: Float32Array | null = null;
   private dotAnimationParams: { frequency: number, baseDistance: number }[] = []; // Store animation parameters for each dot
+  private isDisposed = false;
   private wonderMarkers: Mesh[] = [];
   private boundedHandlers: {
     onMouseDown: () => void;
     onMouseUp: () => void;
     onMouseLeave: () => void;
+    onCanvasClick: (event: MouseEvent) => void;
+    onCanvasTouchEnd: (event: TouchEvent) => void;
   };
 
   private readonly raycaster: Raycaster;
@@ -115,12 +118,16 @@ export class GlobeVisualisation {
       onMouseDown: this.onMouseDown.bind(this),
       onMouseUp: this.onMouseUp.bind(this),
       onMouseLeave: this.onMouseLeave.bind(this),
+      onCanvasClick: this.onCanvasClick.bind(this),
+      onCanvasTouchEnd: this.onCanvasTouchEnd.bind(this),
     };
   }
 
   public async init(): Promise<void> {
     this.createGlobe();
     await this.createLandMasses();
+    if (this.isDisposed) return;
+
     this.createGlowEffect();
     this.setLighting();
     this.createWonderMarkers();
@@ -128,12 +135,12 @@ export class GlobeVisualisation {
     this.canvas.addEventListener('mousedown', this.boundedHandlers.onMouseDown);
     this.canvas.addEventListener('mouseup', this.boundedHandlers.onMouseUp);
     this.canvas.addEventListener('mouseleave', this.boundedHandlers.onMouseLeave);
-    this.canvas.addEventListener('click', this.onCanvasClick.bind(this)); // Add click handler
+    this.canvas.addEventListener('click', this.boundedHandlers.onCanvasClick);
 
     this.canvas.addEventListener('touchstart', this.boundedHandlers.onMouseDown);
     this.canvas.addEventListener('touchend', this.boundedHandlers.onMouseUp);
     this.canvas.addEventListener('touchcancel', this.boundedHandlers.onMouseLeave);
-    this.canvas.addEventListener('touchend', this.onCanvasTouchEnd.bind(this)); // Add touch handler
+    this.canvas.addEventListener('touchend', this.boundedHandlers.onCanvasTouchEnd);
 
     window.addEventListener('resize', this.boundedOnWindowResize);
     this.animate();
@@ -448,23 +455,38 @@ export class GlobeVisualisation {
   }
 
   public dispose(): void {
-    if (this.animationFrameId) {
+    this.isDisposed = true;
+
+    if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
     }
 
     // Remove event listeners
     this.canvas.removeEventListener('mousedown', this.boundedHandlers.onMouseDown);
     this.canvas.removeEventListener('mouseup', this.boundedHandlers.onMouseUp);
     this.canvas.removeEventListener('mouseleave', this.boundedHandlers.onMouseLeave);
-    this.canvas.removeEventListener('click', this.onCanvasClick.bind(this));
+    this.canvas.removeEventListener('click', this.boundedHandlers.onCanvasClick);
 
     // Remove touch event listeners
     this.canvas.removeEventListener('touchstart', this.boundedHandlers.onMouseDown);
     this.canvas.removeEventListener('touchend', this.boundedHandlers.onMouseUp);
     this.canvas.removeEventListener('touchcancel', this.boundedHandlers.onMouseLeave);
-    this.canvas.removeEventListener('touchend', this.onCanvasTouchEnd.bind(this));
+    this.canvas.removeEventListener('touchend', this.boundedHandlers.onCanvasTouchEnd);
 
     window.removeEventListener('resize', this.boundedOnWindowResize);
+
+    this.scene.traverse((obj) => {
+      if (obj instanceof Mesh) {
+        obj.geometry.dispose();
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach((mat) => mat.dispose());
+        } else {
+          obj.material.dispose();
+        }
+      }
+    });
+    this.dotsMesh?.dispose();
 
     this.controls.dispose();
     this.scene.clear();

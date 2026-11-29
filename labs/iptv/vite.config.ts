@@ -2,10 +2,11 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'path';
+import { scopeLabCss } from '../scopeLabCss';
 
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/labs/iptv/' : '/',
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), scopeLabCss('iptv')],
   build: {
     outDir: resolve(__dirname, '../../apps/blog/public/labs/iptv'),
     emptyOutDir: true,

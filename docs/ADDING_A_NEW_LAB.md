@@ -58,12 +58,15 @@ Name your lab package `@labs/<name>` and add whatever framework dependencies you
 
 ## Step 3: Create `labs/<name>/vite.config.ts`
 
-The critical part: output must target `apps/blog/public/labs/<name>` with stable filenames `bundle.js` and `style.css`. Add whatever framework plugin your lab needs (or none for vanilla JS/TS):
+The critical part: output must target `apps/blog/public/labs/<name>` with stable filenames `bundle.js` and `style.css`. Add whatever framework plugin your lab needs (or none for vanilla JS/TS).
+
+**You must also add the shared `scopeLabCss` plugin** to scope your lab's generated Tailwind CSS to `[data-lab-root="<name>"]`, preventing style bleed between the blog and labs:
 
 ```ts
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'path';
+import { scopeLabCss } from '../scopeLabCss';
 // import vue from '@vitejs/plugin-vue';        // if Vue
 // import react from '@vitejs/plugin-react';    // if React
 // import { svelte } from '@sveltejs/vite-plugin-svelte'; // if Svelte
@@ -72,6 +75,7 @@ export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/labs/<name>/' : '/',
   plugins: [
     tailwindcss(),
+    scopeLabCss('<name>'),
     // vue(),     // add your framework plugin here
     // react(),
     // svelte(),
@@ -100,6 +104,7 @@ export default defineConfig(({ command }) => ({
 - `entryFileNames: 'bundle.js'` ensures a stable filename for the `<LabEmbed>` component to reference.
 - CSS is output as `style.css` (not hashed) for the same reason.
 - Other assets (images, fonts) are hashed under `assets/`.
+- **`scopeLabCss('<name>')`** rewrites all generated CSS selectors to be scoped under `[data-lab-root="<name>"]`. This ensures lab utility classes (`.flex`, `.text-white`, etc.) and CSS variables (`:root`) only apply inside the lab's mount container. The `slug` argument must match the `slug` used in `<LabEmbed slug="<name>" />` and the `data-lab-root` attribute in `index.html`.
 
 ---
 
@@ -290,7 +295,7 @@ npm run build
 ## Checklist
 
 - [ ] `labs/<name>/package.json` created with `@labs/<name>` package name.
-- [ ] `labs/<name>/vite.config.ts` outputs to `apps/blog/public/labs/<name>`.
+- [ ] `labs/<name>/vite.config.ts` outputs to `apps/blog/public/labs/<name>` and includes `scopeLabCss('<name>')`.
 - [ ] `labs/<name>/src/style.css` uses lean Tailwind (no preflight).
 - [ ] `labs/<name>/src/main.ts` handles mount/unmount with Astro lifecycle hooks.
 - [ ] `labs/<name>/index.html` standalone dev entry with preflight.
